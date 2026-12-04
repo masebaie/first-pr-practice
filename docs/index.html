@@ -318,6 +318,18 @@
   .btn:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
   .backup-actions .btn{ flex:1; min-width:150px; }
 
+  .sync-section{ border-top:1px solid var(--line); padding-top:16px; margin-top:16px; }
+  .sync-join-row{ display:flex; gap:8px; margin-top:8px; }
+  .sync-code-input{ flex:1; min-width:0; border:1px solid var(--line); background:var(--paper); border-radius:9px;
+    padding:10px 12px; font-size:14px; color:var(--ink); font-family:var(--font-ui); text-transform:uppercase; letter-spacing:0.08em; }
+  .sync-join-row .btn{ width:auto; flex-shrink:0; padding:13px 18px; }
+  .sync-code-box{ display:flex; align-items:center; justify-content:center; gap:10px; background:var(--accent-tint);
+    border:1.5px dashed var(--accent); border-radius:12px; padding:14px; margin:10px 0; }
+  .sync-code-value{ font-size:22px; font-weight:800; letter-spacing:0.12em; color:var(--accent); font-family:var(--font-mono); }
+  .btn-icon{ appearance:none; border:none; background:var(--surface-2); color:var(--ink); border-radius:8px;
+    width:34px; height:34px; font-size:15px; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sync-status{ font-size:11.5px; color:var(--steel); margin:0 0 12px; text-align:center; }
+
   .toast{ position:fixed; bottom:20px; left:50%; z-index:10; background:var(--ink); color:var(--paper);
           padding:10px 18px; border-radius:999px; font-size:13px; font-weight:600;
           opacity:0; transform:translate(-50%,8px); pointer-events:none; transition:opacity .2s ease, transform .2s ease; }
@@ -445,12 +457,57 @@
     </div>
   </section>
 
+  <section class="sync-section">
+    <p class="backup-note" id="syncNote"></p>
+    <div id="syncSetup">
+      <div class="backup-actions">
+        <button id="btnGenerateSync" class="btn btn-outline" type="button"></button>
+      </div>
+      <div class="sync-join-row">
+        <input type="text" id="syncCodeInput" class="sync-code-input" placeholder="ABC123" maxlength="6" />
+        <button id="btnJoinSync" class="btn btn-outline" type="button"></button>
+      </div>
+    </div>
+    <div id="syncConnected" class="hidden">
+      <div class="sync-code-box">
+        <span id="syncCodeDisplay" class="sync-code-value"></span>
+        <button id="btnCopySyncCode" class="btn-icon" type="button" aria-label="Copy">📋</button>
+      </div>
+      <p id="syncStatusText" class="sync-status"></p>
+      <div class="backup-actions">
+        <button id="btnStopSync" class="btn btn-outline" type="button"></button>
+      </div>
+    </div>
+  </section>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 (function(){
   const STORAGE_KEY = 'gymTrackerData';
+  const SYNC_KEY = 'gymSyncCode';
+  const firebaseConfig = {
+    apiKey: "AIzaSyAj4JrMLjboCzLRsWrhJoNyq8CD54WTu4Q",
+    authDomain: "gym--trucker.firebaseapp.com",
+    projectId: "gym--trucker",
+    storageBucket: "gym--trucker.firebasestorage.app",
+    messagingSenderId: "93664601133",
+    appId: "1:93664601133:web:2a756fb6db8d7b9c7b44a4"
+  };
+  let db = null;
+  try {
+    if(window.firebase){
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+    }
+  } catch(e){ db = null; }
+  let syncCode = localStorage.getItem(SYNC_KEY) || '';
+  let syncUnsub = null;
+  let applyingRemoteUpdate = false;
+  let pushTimer = null;
   const MONTHS = {
     en: ['January','February','March','April','May','June','July','August','September','October','November','December'],
     ar: ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
@@ -569,6 +626,14 @@
       atLeastOneActive: 'At least one active month must remain',
       attendanceSaved: 'Attendance saved', saveCancelled: 'Save was cancelled',
       backupRestored: 'Backup restored', fileNotValid: 'That file is not valid',
+      syncNote: 'Sync your data automatically between your devices. Generate a code on this device, then enter it on your other device.',
+      generateSyncCode: 'Generate sync code', joinSyncBtn: 'Connect',
+      syncUploading: 'Setting up…', syncLive: 'Synced ✓ — share this code with your other device',
+      syncError: 'Sync error — check your connection', syncUnavailable: 'Sync is not available right now',
+      syncCodeInvalid: 'No data found for this code', syncJoined: 'Connected and synced!',
+      syncCodeCopied: 'Code copied', stopSyncBtn: 'Stop syncing',
+      syncConfirmOverwrite: 'This will replace the data on this device with the data from the other device. Continue?',
+      syncConfirmStop: 'Stop syncing? Your data will stay on this device but will no longer update automatically.',
       sessionsWord: 'sessions', perSession: 'session',
       monthArchived: 'Month archived', monthRestored: 'Month restored',
       pauseTitle: 'Pause periods', pauseHint: "Add a break (injury, travel, etc.) — those days won't count against your target.",
@@ -616,6 +681,14 @@
       atLeastOneActive: 'لازم يفضل شهر نشط واحد على الأقل',
       attendanceSaved: 'تم حفظ سجل الحضور', saveCancelled: 'اتلغت عملية الحفظ',
       backupRestored: 'تم استرجاع النسخة الاحتياطية', fileNotValid: 'الملف مش صالح',
+      syncNote: 'زامن بياناتك تلقائيًا بين أجهزتك. أنشئ كود من الجهاز ده وبعدين اكتبه في الجهاز التاني.',
+      generateSyncCode: 'إنشاء كود مزامنة', joinSyncBtn: 'اتصال',
+      syncUploading: 'بيتظبط...', syncLive: 'متزامن ✓ — ابعت الكود ده للجهاز التاني',
+      syncError: 'في مشكلة بالمزامنة — اتأكد من الإنترنت', syncUnavailable: 'المزامنة مش متاحة دلوقتي',
+      syncCodeInvalid: 'مفيش بيانات بالكود ده', syncJoined: 'اتوصلت وتزامنت البيانات!',
+      syncCodeCopied: 'اتنسخ الكود', stopSyncBtn: 'إيقاف المزامنة',
+      syncConfirmOverwrite: 'ده هيستبدل بيانات الجهاز ده ببيانات الجهاز التاني. متأكد؟',
+      syncConfirmStop: 'توقف المزامنة؟ بياناتك هتفضل على الجهاز ده بس مش هتتحدث تلقائي بعد كده.',
       sessionsWord: 'حصص', perSession: 'حصة',
       monthArchived: 'تم أرشفة الشهر', monthRestored: 'تم استرجاع الشهر',
       pauseTitle: 'فترات التوقف', pauseHint: 'أضف فترة توقف (إصابة، سفر، إلخ) — الأيام دي مش هتتحسب على هدفك.',
@@ -720,9 +793,125 @@
   function persist(){
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch(e){ showToast(t('couldNotSave')); }
+    pushStateToCloud();
   }
   if('storage' in navigator && 'persist' in navigator.storage){
     navigator.storage.persist().catch(() => {});
+  }
+
+  function applyParsedState(parsed){
+    if(!parsed || !Array.isArray(parsed.months) || !parsed.months.length) return false;
+    state = {lang: parsed.lang === 'ar' ? 'ar' : 'en', months: parsed.months.map(normalizeMonth)};
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    applyLangAttrs();
+    applyStaticStrings();
+    renderAll();
+    if(!document.getElementById('recordsOverlay').classList.contains('hidden')) renderRecords();
+    return true;
+  }
+
+  function generateSyncCode(){
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for(let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+  }
+
+  function pushStateToCloud(){
+    if(!db || !syncCode || applyingRemoteUpdate) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => {
+      db.collection('syncs').doc(syncCode).set({
+        state: JSON.stringify(state),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(() => { updateSyncStatus(t('syncError')); });
+    }, 800);
+  }
+
+  function subscribeSync(code){
+    if(!db) return;
+    if(syncUnsub){ syncUnsub(); syncUnsub = null; }
+    syncUnsub = db.collection('syncs').doc(code).onSnapshot(snap => {
+      if(!snap.exists) return;
+      const data = snap.data();
+      if(!data || !data.state) return;
+      let parsed;
+      try { parsed = JSON.parse(data.state); } catch(e){ return; }
+      applyingRemoteUpdate = true;
+      applyParsedState(parsed);
+      applyingRemoteUpdate = false;
+      updateSyncStatus(t('syncLive'));
+    }, () => {
+      updateSyncStatus(t('syncError'));
+    });
+  }
+
+  function updateSyncUI(){
+    const setupEl = document.getElementById('syncSetup');
+    const connectedEl = document.getElementById('syncConnected');
+    if(!setupEl || !connectedEl) return;
+    if(syncCode){
+      setupEl.classList.add('hidden');
+      connectedEl.classList.remove('hidden');
+      document.getElementById('syncCodeDisplay').textContent = syncCode;
+    } else {
+      setupEl.classList.remove('hidden');
+      connectedEl.classList.add('hidden');
+    }
+  }
+
+  function updateSyncStatus(msg){
+    const el = document.getElementById('syncStatusText');
+    if(el) el.textContent = msg;
+  }
+
+  function startNewSync(){
+    if(!db){ showToast(t('syncUnavailable')); return; }
+    const code = generateSyncCode();
+    syncCode = code;
+    localStorage.setItem(SYNC_KEY, code);
+    updateSyncUI();
+    updateSyncStatus(t('syncUploading'));
+    db.collection('syncs').doc(code).set({
+      state: JSON.stringify(state),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(() => {
+      subscribeSync(code);
+      updateSyncStatus(t('syncLive'));
+    }).catch(() => {
+      updateSyncStatus(t('syncError'));
+    });
+  }
+
+  function joinSync(code){
+    if(!db){ showToast(t('syncUnavailable')); return; }
+    if(!code) return;
+    db.collection('syncs').doc(code).get().then(snap => {
+      if(!snap.exists){ showToast(t('syncCodeInvalid')); return; }
+      const data = snap.data();
+      let parsed = null;
+      try { parsed = JSON.parse(data.state); } catch(e){ parsed = null; }
+      if(!window.confirm(t('syncConfirmOverwrite'))) return;
+      syncCode = code;
+      localStorage.setItem(SYNC_KEY, code);
+      if(parsed){
+        applyingRemoteUpdate = true;
+        applyParsedState(parsed);
+        applyingRemoteUpdate = false;
+      }
+      updateSyncUI();
+      subscribeSync(code);
+      showToast(t('syncJoined'));
+    }).catch(() => {
+      showToast(t('syncError'));
+    });
+  }
+
+  function stopSync(){
+    if(syncUnsub){ syncUnsub(); syncUnsub = null; }
+    syncCode = '';
+    localStorage.removeItem(SYNC_KEY);
+    updateSyncUI();
   }
   function money(n){ return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
   function goalStatusHTML(count, target, remaining){
@@ -1344,6 +1533,10 @@
     document.querySelector('#comparisonSection h2').textContent = t('comparisonTitle');
     document.getElementById('btnRecords').textContent = t('recordsBtn');
     document.getElementById('recordsTitle').textContent = t('recordsTitle');
+    document.getElementById('syncNote').textContent = t('syncNote');
+    document.getElementById('btnGenerateSync').textContent = t('generateSyncCode');
+    document.getElementById('btnJoinSync').textContent = t('joinSyncBtn');
+    document.getElementById('btnStopSync').textContent = t('stopSyncBtn');
     document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('is-active', b.dataset.lang === state.lang));
   }
 
@@ -1669,6 +1862,26 @@
     reader.readAsText(file);
     e.target.value = '';
   });
+
+  document.getElementById('btnGenerateSync').addEventListener('click', startNewSync);
+  document.getElementById('btnJoinSync').addEventListener('click', () => {
+    const input = document.getElementById('syncCodeInput');
+    const code = input.value.trim().toUpperCase();
+    joinSync(code);
+  });
+  document.getElementById('btnStopSync').addEventListener('click', () => {
+    if(window.confirm(t('syncConfirmStop'))) stopSync();
+  });
+  document.getElementById('btnCopySyncCode').addEventListener('click', () => {
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(syncCode).then(() => showToast(t('syncCodeCopied'))).catch(() => {});
+    }
+  });
+  updateSyncUI();
+  if(syncCode){
+    updateSyncStatus(t('syncLive'));
+    subscribeSync(syncCode);
+  }
 
   applyLangAttrs();
   applyStaticStrings();
