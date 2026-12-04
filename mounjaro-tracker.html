@@ -329,10 +329,13 @@ footer{color:var(--ink-faint);font-size:12.5px;text-align:center;padding-top:10p
         <div class="form-actions">
           <button type="submit">حفظ الإدخال</button>
           <button type="button" class="secondary" id="exportBtn">تصدير البيانات (JSON)</button>
+          <button type="button" class="secondary" id="importBtn">استيراد البيانات</button>
+          <input type="file" id="importFile" accept="application/json" hidden>
           <button type="button" class="ghost" id="resetBtn">مسح الإدخالات المحفوظة محليًا</button>
           <span class="msg" id="formMsg"></span>
         </div>
       </form>
+      <p class="hint" style="margin-top:10px">لنقل بياناتك بين جهازين: دوس "تصدير البيانات" على الجهاز الأول، وابعت الملف لنفسك (AirDrop، إيميل، iCloud Drive...)، وعلى الجهاز التاني افتح نفس الصفحة ودوس "استيراد البيانات" واختار الملف.</p>
     </div>
   </section>
 
@@ -896,13 +899,51 @@ document.getElementById("entryForm").addEventListener("submit", (e)=>{
 });
 
 document.getElementById("exportBtn").addEventListener("click", ()=>{
-  const payload = JSON.stringify({builtin_count: BUILTIN_WEIGHINS.length, custom: loadCustom()}, null, 2);
+  const payload = JSON.stringify({
+    builtin_count: BUILTIN_WEIGHINS.length,
+    exported_at: new Date().toISOString(),
+    custom: loadCustom(),
+    weighin_overrides: loadWeighinOverrides(),
+    dose_overrides: loadDoseOverrides(),
+  }, null, 2);
   const blob = new Blob([payload], {type:"application/json"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = "mounjaro-entries-backup.json";
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
+});
+
+document.getElementById("importBtn").addEventListener("click", ()=>{
+  document.getElementById("importFile").click();
+});
+document.getElementById("importFile").addEventListener("change", (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    let data;
+    try{ data = JSON.parse(reader.result); }
+    catch(err){ alert("الملف ده مش ملف نسخة احتياطية صالح."); return; }
+    const hasCustom = Array.isArray(data.custom);
+    const hasWeighin = data.weighin_overrides && typeof data.weighin_overrides === "object";
+    const hasDose = data.dose_overrides && typeof data.dose_overrides === "object";
+    if(!hasCustom && !hasWeighin && !hasDose){
+      alert("الملف ده مش ملف نسخة احتياطية صالح.");
+      return;
+    }
+    const existingCustom = loadCustom();
+    const willReplace = existingCustom.length>0 || Object.keys(loadWeighinOverrides()).length>0 || Object.keys(loadDoseOverrides()).length>0;
+    if(willReplace && !confirm("هيتم استبدال كل البيانات المحفوظة في هذا المتصفح بالبيانات اللي في الملف. متابعة؟")) return;
+    if(hasCustom) saveCustom(data.custom);
+    if(hasWeighin) saveWeighinOverrides(data.weighin_overrides);
+    if(hasDose) saveDoseOverrides(data.dose_overrides);
+    e.target.value = "";
+    render();
+    document.getElementById("formMsg").textContent = "تم الاستيراد ✓";
+    setTimeout(()=>{ document.getElementById("formMsg").textContent=""; }, 2500);
+  };
+  reader.readAsText(file);
 });
 
 document.getElementById("resetBtn").addEventListener("click", ()=>{
