@@ -832,6 +832,7 @@
     if(!db) return;
     if(syncUnsub){ syncUnsub(); syncUnsub = null; }
     syncUnsub = db.collection('syncs').doc(code).onSnapshot(snap => {
+      if(snap.metadata.hasPendingWrites) return;
       if(!snap.exists) return;
       const data = snap.data();
       if(!data || !data.state) return;
@@ -1195,7 +1196,8 @@
     return row;
   }
 
-  function renderWorkoutLog(m, container){
+  function renderWorkoutLog(m, container, openDates){
+    openDates = openDates || new Set([...container.querySelectorAll('.workout-day[open]')].map(d => d.dataset.date));
     const dates = buildDateRange(m.start, m.end);
     const attended = m.sessions.filter(d => dates.includes(d)).slice().sort().reverse();
     container.innerHTML = '';
@@ -1209,6 +1211,7 @@
       const details = document.createElement('details');
       details.className = 'workout-day';
       details.dataset.date = dateStr;
+      if(openDates.has(dateStr)) details.open = true;
 
       const summary = document.createElement('summary');
       const dateSpan = document.createElement('span');
@@ -1597,6 +1600,7 @@
 
   function renderAll(){
     const container = document.getElementById('monthsContainer');
+    const openWorkoutDates = new Set([...container.querySelectorAll('.workout-day[open]')].map(d => d.dataset.date));
     container.innerHTML = '';
     for(const key of Object.keys(monthRefs)) delete monthRefs[key];
 
@@ -1777,7 +1781,7 @@
       card.querySelector('.input-end').addEventListener('change', e => updateMonthDate(m.id, 'end', e.target.value));
       card.querySelector('.month-delete').addEventListener('click', () => archiveMonth(m.id));
 
-      renderWorkoutLog(m, card.querySelector('.workout-log-list'));
+      renderWorkoutLog(m, card.querySelector('.workout-log-list'), openWorkoutDates);
 
       container.appendChild(card);
 
