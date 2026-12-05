@@ -293,6 +293,10 @@ input[type=date]{font:inherit;font-size:16px;color:var(--ink);background:var(--f
 .syncbox ol a{color:var(--gold-ink)}
 .syncbox .tokrow{display:flex;gap:8px;flex-wrap:wrap}
 .syncbox .tokrow input{flex:1;min-width:180px;font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid rgba(15,35,71,0.126);border-radius:11px;padding:10px 12px}
+.codebox{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--field);border:1px solid var(--line)}
+.codebox span{font:700 26px/1.2 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.18em;color:var(--ink)}
+#codeIn{font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.15em;text-transform:uppercase}
+a.sync{text-decoration:none}
 .logfoot{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 
 /* ---------- aurora: flowing multi-color accents ---------- */
@@ -473,7 +477,7 @@ body{background:
       <h2>سجل الزكاة</h2>
       <p>سنة الزكاة بتبدأ 1 رمضان وتخلص آخر يوم في شعبان، ويوم الحساب هو 1 رمضان اللي بعدها. سجّل كل مبلغ طلّعته واسم اللي أخده، والسجل بيقسمه على الشهور لوحده.</p>
     </div>
-    <span class="sync" id="sync">بنجيب سجلك…</span>
+    <a class="sync" id="sync" href="#backup">بنجيب سجلك…</a>
   </div>
 
   <div class="years" id="years" role="group" aria-label="سنة الزكاة"></div>
@@ -527,27 +531,25 @@ body{background:
   <section class="card" id="backup">
     <div class="card-h"><div class="step"><span>⇅</span></div><h2>المزامنة والنسخ الاحتياطي<small>نفس البيانات على الموبايل واللابتوب</small></h2></div>
     <div class="syncbox" id="syncSetup">
-      <b>اربط أجهزتك بحسابك على GitHub</b>
+      <b>خلّي بياناتك واحدة على كل أجهزتك</b>
       <ol>
-        <li>افتح <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Zakati" target="_blank" rel="noopener">صفحة إنشاء مفتاح على GitHub</a> وسجّل دخول.</li>
-        <li>في Expiration اختار <b>No expiration</b>، وسيب صلاحية <b>gist</b> بس متعلّمة، ودوس <b>Generate token</b>.</li>
-        <li>انسخ المفتاح اللي بيبدأ بـ ghp_ وحطه هنا. اعمل كده مرة واحدة على كل جهاز: التطبيق على الموبايل، وسفاري، واللابتوب.</li>
+        <li>على الموبايل: دوس <b>"اعمل كود مزامنة"</b>، وهيطلعلك كود من 8 حروف.</li>
+        <li>على أي جهاز تاني (سفاري، اللابتوب): اكتب الكود ده ودوس <b>"اتصل"</b>.</li>
       </ol>
+      <div class="tokrow"><button class="mini primary-sync" id="syncNew" type="button">اعمل كود مزامنة</button></div>
       <div class="tokrow">
-        <input type="password" id="tokIn" placeholder="ghp_…" autocomplete="off" spellcheck="false" aria-label="مفتاح GitHub">
-        <button class="mini" id="tokGo" type="button">اربط</button>
+        <input type="text" id="codeIn" placeholder="اكتب الكود هنا" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="كود المزامنة" dir="ltr">
+        <button class="mini" id="syncJoin" type="button">اتصل</button>
       </div>
     </div>
     <div class="syncbox" id="syncOn" hidden>
-      <b>المزامنة شغالة</b>
-      <span class="hint" id="syncInfo"></span>
-      <div class="tokrow">
-        <button class="mini" id="syncNow" type="button">زامن دلوقتي</button>
-        <button class="mini" id="syncOff" type="button">افصل الجهاز ده</button>
-      </div>
+      <b>المزامنة شغالة: أي تغيير بيظهر على كل أجهزتك على طول</b>
+      <div class="codebox"><span id="codeShow" dir="ltr"></span><button class="mini" id="codeCopy" type="button">انسخ الكود</button></div>
+      <span class="hint">اكتب الكود ده على أي جهاز تاني عشان يتوصل بنفس البيانات. ماتديهوش لحد.</span>
+      <div class="tokrow"><button class="mini" id="syncOff" type="button">افصل الجهاز ده</button></div>
     </div>
     <span class="formMsg" id="syncMsg" aria-live="polite"></span>
-    <p class="hint">ولو مش عاوز تربط GitHub: احفظ نسخة في الملفات أو iCloud، ورجّعها على الجهاز التاني.</p>
+    <p class="hint">ونسخة احتياطية في الملفات أو iCloud احتياطي زيادة، ترجّعها لو احتجت.</p>
     <div class="logfoot">
       <button class="mini" id="exportBtn" type="button">احفظ نسخة احتياطية</button>
       <label class="mini" for="importFile" style="cursor:pointer">رجّع من نسخة</label>
@@ -778,6 +780,8 @@ load();renderProps();renderDebts();calc();
 })();
 </script>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 /* ---------- payments log ---------- */
 (function(){
@@ -825,7 +829,7 @@ const okCal=fH&&(()=>{try{const h=hij('2026-02-18');return h.y===1447&&h.m===9&&
 // ----- state + storage (on this device) -----
 const years={};       // H -> {h,due,dueAt,payments:[]}
 let deleted=[];       // ids of deleted payments, so a sync never brings them back
-const DEL_KEY='zakat-log-del',SYNC_KEY='zakat-sync',CALC_KEY='zakat-calc-v1',GIST_FILE='zakati-data.json';
+const DEL_KEY='zakat-log-del',SYNC_KEY='zakat-sync-code',CALC_KEY='zakat-calc-v1',GIST_FILE='zakati-data.json';
 let sel=okCal?zYearOf(todayIso()):1447;
 const getYear=H=>years[H]||(years[H]={h:H,due:null,dueAt:0,payments:[]});
 
@@ -836,7 +840,7 @@ function writeLocal(){
   localStorage.setItem(DEL_KEY,JSON.stringify(deleted));
 }
 function persist(){
-  try{writeLocal();setSync(syncCfg()?'محفوظ، وبيتزامن…':'محفوظ على الجهاز ده','ok')}
+  try{writeLocal();setSync(syncCode()?'محفوظ، وبيتزامن…':'محفوظ على الجهاز ده','ok')}
   catch(e){setSync('الحفظ ماتمّش، المساحة ممكن تكون مليانة','warn')}
   scheduleSync();
 }
@@ -846,110 +850,111 @@ function loadLocal(){
   try{deleted=JSON.parse(localStorage.getItem(DEL_KEY)||'[]');if(!Array.isArray(deleted))deleted=[]}catch(e){deleted=[]}
 }
 
-// ----- sync through a private GitHub gist -----
-const syncCfg=()=>{try{const c=JSON.parse(localStorage.getItem(SYNC_KEY)||'null');return c&&c.token?c:null}catch(e){return null}};
-const saveCfg=c=>{try{c?localStorage.setItem(SYNC_KEY,JSON.stringify(c)):localStorage.removeItem(SYNC_KEY)}catch(e){}};
+// ----- live sync through Firebase (same project as the gym and Mounjaro apps) -----
+const firebaseConfig={apiKey:"AIzaSyAj4JrMljboCzlRsWrhJoNyq8CD54WTu4Q",authDomain:"gym--trucker.firebaseapp.com",projectId:"gym--trucker",storageBucket:"gym--trucker.firebasestorage.app",messagingSenderId:"93664601133",appId:"1:93664601133:web:2a756fb6db8d7b9c7b44a4"};
+let fdb=null;
+try{if(window.firebase){firebase.initializeApp(firebaseConfig);fdb=firebase.firestore()}}catch(e){fdb=null}
+const EMPTY={log:{},deleted:[],calc:null};
+const syncCode=()=>{try{return localStorage.getItem(SYNC_KEY)||''}catch(e){return ''}};
+const setCode=c=>{try{c?localStorage.setItem(SYNC_KEY,c):localStorage.removeItem(SYNC_KEY)}catch(e){}};
+const docRef=c=>fdb.collection('syncs').doc('zakat-'+c);
 function smsg(t,c){const m=$('syncMsg');m.textContent=t;m.className='formMsg'+(c?' '+c:'')}
-async function gh(path,opt={}){
-  const c=syncCfg();
-  const r=await fetch('https://api.github.com'+path,Object.assign({cache:'no-store'},opt,{headers:Object.assign({Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'},opt.body?{'Content-Type':'application/json'}:{})}));
-  if(r.status===401||r.status===403)throw {code:'auth'};
-  if(!r.ok)throw {code:'http',status:r.status};
-  return r.json();
-}
 function localState(){
   let calc=null;try{calc=JSON.parse(localStorage.getItem(CALC_KEY)||'null')}catch(e){}
   return {app:'zakati',v:2,calc,log:logBlob(),deleted};
 }
-function merge(a,b){ // union of payments, newer calculator and due values win
-  const del=[...new Set([...(a.deleted||[]),...(b.deleted||[])])],dset=new Set(del);
+// Merge two states into one canonical state: union of payments, newer calculator and due values win.
+// Canonical (sorted) so two devices holding the same data produce the same text and never ping-pong.
+function merge(a,b){
+  const del=[...new Set([...(a.deleted||[]),...(b.deleted||[])])].sort(),dset=new Set(del);
   const ca=a.calc,cb=b.calc;
-  const calc=!ca?cb:!cb?ca:((cb.u||0)>(ca.u||0)?cb:ca);
-  const log={};
+  let calc=!ca?cb:!cb?ca:null;
+  if(ca&&cb){const ua=ca.u||0,ub=cb.u||0;calc=ub>ua?cb:ua>ub?ca:(JSON.stringify(cb)>JSON.stringify(ca)?cb:ca)}
+  const tmp={};
   for(const src of [a.log||{},b.log||{}])for(const k in src){
     const v=src[k];if(!v||!v.h)continue;
-    const t=log[v.h]||(log[v.h]={h:v.h,due:null,dueAt:-1,payments:[]});
-    if((v.dueAt||0)>t.dueAt){t.due=v.due??null;t.dueAt=v.dueAt||0}
+    const t=tmp[v.h]||(tmp[v.h]={h:v.h,due:null,dueAt:-1,payments:[]});
+    const vd=v.dueAt||0;
+    if(vd>t.dueAt||(vd===t.dueAt&&String(v.due)>String(t.due))){t.due=v.due??null;t.dueAt=vd}
     const ids=new Set(t.payments.map(p=>p.id));
     (v.payments||[]).forEach(p=>{if(p&&p.id&&!ids.has(p.id)&&!dset.has(p.id)){t.payments.push(p);ids.add(p.id)}});
   }
-  Object.values(log).forEach(t=>{if(t.dueAt<0)t.dueAt=0});
-  return {app:'zakati',v:2,calc,log,deleted:del.slice(-2000)};
+  const log={};
+  Object.keys(tmp).map(Number).sort((x,y)=>x-y).forEach(h=>{const t=tmp[h];if(t.dueAt<0)t.dueAt=0;
+    t.payments.sort((p,q)=>p.date<q.date?-1:p.date>q.date?1:(p.id<q.id?-1:p.id>q.id?1:0));log[h]=t});
+  return {app:'zakati',v:2,calc:calc||null,log,deleted:del.slice(-2000)};
 }
+const canon=st=>JSON.stringify(merge(st||EMPTY,EMPTY));
 function applyState(st){
   const calcBefore=localStorage.getItem(CALC_KEY);
   for(const k in years)delete years[k];
-  Object.values(st.log).forEach(v=>years[v.h]={h:v.h,due:v.due,dueAt:v.dueAt,payments:v.payments});
-  deleted=st.deleted;
+  Object.values(st.log).forEach(v=>years[v.h]={h:v.h,due:v.due,dueAt:v.dueAt,payments:v.payments.slice()});
+  deleted=st.deleted.slice();
   writeLocal();
   if(st.calc){const cj=JSON.stringify(st.calc);if(cj!==calcBefore){localStorage.setItem(CALC_KEY,cj);window.__zakatCalcReload&&window.__zakatCalcReload()}}
   render();
 }
-let syncing=false,again=false,syncT;
-function scheduleSync(){if(!syncCfg())return;clearTimeout(syncT);syncT=setTimeout(syncNow,1500)}
-async function findGist(){
-  for(let page=1;page<=5;page++){
-    const list=await gh('/gists?per_page=100&page='+page);
-    const g=list.find(x=>x.files&&x.files[GIST_FILE]);if(g)return g.id;
-    if(list.length<100)break;
-  }
-  return null;
+let unsub=null,lastRemote=null,pushT=null;
+function pushNow(){
+  const c=syncCode();if(!fdb||!c)return Promise.resolve();
+  const merged=merge(localState(),lastRemote||EMPTY),str=JSON.stringify(merged);
+  if(lastRemote&&str===canon(lastRemote)){setSync('متزامن على كل أجهزتك','ok');return Promise.resolve()}
+  setSync('بيتزامن…');
+  return docRef(c).set({state:str,updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+    .then(()=>{lastRemote=merged;setSync('متزامن على كل أجهزتك','ok')})
+    .catch(()=>setSync('المزامنة ماتمّتش، هتتجرب تاني لما تعدّل حاجة','warn'));
 }
-async function syncNow(){
-  const c=syncCfg();if(!c)return;
-  if(!navigator.onLine){setSync('مفيش نت، هيتزامن لما النت يرجع','warn');return}
-  if(syncing){again=true;return}
-  syncing=true;setSync('بيتزامن…');
-  try{
-    if(!c.gist){c.gist=await findGist();saveCfg(c)}
-    let remote={log:{},deleted:[],calc:null};
-    if(c.gist){
-      const g=await gh('/gists/'+c.gist);const f=g.files&&g.files[GIST_FILE];
-      if(f){let txt=f.content;if(f.truncated&&f.raw_url)txt=await (await fetch(f.raw_url,{cache:'no-store'})).text();try{remote=JSON.parse(txt)}catch(e){}}
-    }
-    const merged=merge(localState(),remote);
-    applyState(merged);
-    const body=JSON.stringify(merged);
-    if(!c.gist){
-      const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Zakati app data (private)',public:false,files:{[GIST_FILE]:{content:body}}})});
-      c.gist=g.id;saveCfg(c);
-    }else if(body!==JSON.stringify(remote)){
-      await gh('/gists/'+c.gist,{method:'PATCH',body:JSON.stringify({files:{[GIST_FILE]:{content:body}}})});
-    }
-    c.last=Date.now();saveCfg(c);
-    setSync('متزامن على كل أجهزتك','ok');renderSync();
-  }catch(e){
-    if(e&&e.code==='auth'){setSync('مفتاح GitHub مش شغال، اربط تاني','warn');smsg('المفتاح اترفض أو انتهى. اعمل مفتاح جديد واربط تاني.','err')}
-    else setSync('المزامنة ماتمّتش، هتتجرب تاني','warn');
-  }finally{syncing=false;if(again){again=false;scheduleSync()}}
+function scheduleSync(){if(!fdb||!syncCode())return;clearTimeout(pushT);pushT=setTimeout(pushNow,800)}
+function subscribe(c){
+  if(unsub)unsub();
+  unsub=docRef(c).onSnapshot(snap=>{
+    if(snap.metadata&&snap.metadata.hasPendingWrites)return; // our own write echoing back
+    let remote=null;if(snap.exists){try{remote=JSON.parse(snap.data().state)}catch(e){}}
+    lastRemote=remote||EMPTY;
+    const merged=merge(localState(),lastRemote);
+    if(JSON.stringify(merged)!==canon(localState()))applyState(merged);
+    if(JSON.stringify(merged)!==canon(lastRemote))scheduleSync();else setSync('متزامن على كل أجهزتك','ok');
+  },()=>setSync('المزامنة مش شغالة دلوقتي','warn'));
 }
 function renderSync(){
-  const c=syncCfg();
+  const c=syncCode();
   $('syncSetup').hidden=!!c;$('syncOn').hidden=!c;
-  if(c)$('syncInfo').textContent=c.last?'آخر مزامنة: '+new Date(c.last).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'}):'لسه بيتزامن لأول مرة…';
+  if(c)$('codeShow').textContent=c;
 }
-$('tokGo').onclick=async()=>{
-  const t=$('tokIn').value.trim();
-  if(!/^(ghp_|github_pat_)[A-Za-z0-9_]{20,}$/.test(t)){smsg('المفتاح لازم يبدأ بـ ghp_ وتنسخه كله','err');return}
-  saveCfg({token:t});smsg('بنتأكد من المفتاح…');
-  try{await gh('/gists?per_page=1');$('tokIn').value='';smsg('اتربط الجهاز ده','ok');renderSync();await syncNow()}
-  catch(e){saveCfg(null);renderSync();smsg(e&&e.code==='auth'?'المفتاح ده مش شغال، اتأكد إنك علّمت صلاحية gist':'مش قادر أوصل لـ GitHub، اتأكد من النت','err')}
+function newCode(){const ch='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint32Array(8));let c='';for(let i=0;i<8;i++)c+=ch[r[i]%ch.length];return c}
+$('syncNew').onclick=()=>{
+  if(!fdb){smsg('المزامنة محتاجة نت، اتأكد إنك متوصل وافتح التطبيق تاني','err');return}
+  const c=newCode();setCode(c);lastRemote=null;renderSync();
+  pushNow().then(()=>{subscribe(c);smsg('اتعمل الكود. اكتبه على أجهزتك التانية','ok')});
 };
-$('syncNow').onclick=()=>syncNow();
+$('syncJoin').onclick=()=>{
+  if(!fdb){smsg('المزامنة محتاجة نت، اتأكد إنك متوصل وافتح التطبيق تاني','err');return}
+  const c=$('codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(c.length!==8){smsg('الكود 8 حروف وأرقام، اتأكد إنك كتبته كله','err');return}
+  smsg('بندوّر على الكود…');
+  docRef(c).get().then(snap=>{
+    if(!snap.exists){smsg('الكود ده مش موجود، اتأكد منه','err');return}
+    setCode(c);$('codeIn').value='';renderSync();subscribe(c);smsg('اتوصل الجهاز ده، وبياناتك اتجمعت مع بيانات الأجهزة التانية','ok');
+  }).catch(()=>smsg('مش قادر أوصل للمزامنة، اتأكد من النت','err'));
+};
+$('codeCopy').onclick=()=>{try{navigator.clipboard.writeText(syncCode()).then(()=>smsg('اتنسخ الكود','ok')).catch(()=>smsg('انسخ الكود بإيدك من فوق'))}catch(e){smsg('انسخ الكود بإيدك من فوق')}};
 let offArm=false;
 $('syncOff').onclick=()=>{
   if(!offArm){offArm=true;$('syncOff').textContent='متأكد؟ دوس تاني';setTimeout(()=>{offArm=false;$('syncOff').textContent='افصل الجهاز ده'},2500);return}
-  saveCfg(null);renderSync();setSync('محفوظ على الجهاز ده','ok');smsg('الجهاز ده اتفصل. بياناتك لسه موجودة عليه وعلى GitHub.','ok');
+  if(unsub){unsub();unsub=null}setCode('');lastRemote=null;renderSync();setSync('محفوظ على الجهاز ده','ok');
+  smsg('الجهاز ده اتفصل. بياناتك لسه موجودة عليه وعلى الأجهزة التانية.','ok');
 };
 document.addEventListener('zakatchange',scheduleSync);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
-addEventListener('online',()=>syncNow());
 
 function initStore(){
-  loadLocal();setSync(syncCfg()?'بيتزامن…':'محفوظ على الجهاز ده','ok');
+  loadLocal();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  renderSync();render();syncNow();
+  renderSync();render();
+  const c=syncCode();
+  if(c&&fdb){setSync('بيتزامن…');subscribe(c)}
+  else setSync(c?'مفيش نت، هيتزامن لما يرجع':'محفوظ على الجهاز ده',c?'warn':'ok');
 }
+
 
 // ----- render -----
 function yearLabel(H){const a=yearInfo(H);return {h:`${H}–${H+1} هـ`,g:`${a.start.slice(0,4)}–${a.end.slice(0,4)}`}}
