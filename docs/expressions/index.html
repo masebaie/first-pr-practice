@@ -179,6 +179,28 @@ th.col-en{text-align:left;direction:ltr}
 .menu-list button svg{width:20px;height:20px;color:var(--accent);flex:none}
 .menu-list button small{display:block;color:var(--ink-faint);font-size:12.5px;font-weight:400}
 .menu-list button.danger svg{color:var(--warn)}
+.sync-card{border-radius:18px;padding:16px;margin-bottom:12px;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--grad) border-box;border:1.5px solid transparent}
+.sync-card h3{margin:0 0 2px;font-family:var(--display);font-size:17px;display:flex;align-items:center;gap:8px}
+.sync-card h3 svg{width:20px;height:20px;color:#7C3AED}
+.sync-card p{margin:0 0 12px;font-size:13px;color:var(--ink-soft)}
+.sync-card .btn{width:100%;flex:none;height:46px}
+.join{display:flex;gap:8px;margin-top:10px}
+.join input{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);font:inherit;font-size:18px;font-weight:700;letter-spacing:4px;text-align:center;direction:ltr;text-transform:uppercase;outline:0}
+.join input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.join input::placeholder{letter-spacing:2px;font-weight:500;color:var(--ink-faint);font-size:15px}
+.join .btn{width:auto;padding:0 18px}
+.or{font-size:12.5px;color:var(--ink-faint);text-align:center;margin:12px 0 0}
+.code-box{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface-2);border:1px dashed var(--border);border-radius:14px;padding:10px 12px 10px 14px;margin:4px 0 10px}
+.code-box b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:26px;letter-spacing:6px;direction:ltr}
+.code-box button{height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-weight:600;font-size:13.5px}
+.sync-status{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink-soft);margin-bottom:10px}
+.sync-status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink-faint);flex:none}
+.sync-status.ok::before{background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,.2)}
+.sync-status.warn{color:var(--warn)}.sync-status.warn::before{background:var(--warn)}
+.link-btn{border:0;background:none;color:var(--warn);font-size:13.5px;font-weight:600;padding:6px 0}
+.icon-btn{position:relative}
+.icon-btn .dot{position:absolute;top:6px;inset-inline-end:6px;width:9px;height:9px;border-radius:50%;border:2px solid rgba(255,255,255,.85)}
+.icon-btn .dot.ok{background:#10B981}.icon-btn .dot.warn{background:#F87171}
 .hint{font-size:13px;color:var(--ink-soft);background:var(--gold-soft);border-radius:12px;padding:10px 12px;margin-top:12px}
 
 /* Toast */
@@ -200,7 +222,7 @@ th.col-en{text-align:left;direction:ltr}
       </div>
       <div class="top-acts">
       <button class="install" id="installBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>تثبيت</button>
-      <button class="icon-btn" id="menuBtn" aria-label="الإعدادات">
+      <button class="icon-btn" id="menuBtn" aria-label="الإعدادات"><span class="dot" id="syncDot" hidden></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>
       </button>
       </div>
@@ -255,13 +277,28 @@ th.col-en{text-align:left;direction:ltr}
 <div class="sheet" id="menuSheet" hidden>
   <div class="grab"></div>
   <h2>الإعدادات</h2>
+  <section class="sync-card" id="syncCard">
+    <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 3v5h5M19 21v-5h-5"/></svg>المزامنة بين الأجهزة</h3>
+    <div id="syncOff">
+      <p>اربط الموبايل واللابتوب وأي جهاز تاني بكود واحد، وأي تعديل يظهر على الكل علطول.</p>
+      <button type="button" class="btn primary" id="syncStart">ابدأ مزامنة على الجهاز ده</button>
+      <p class="or">أو لو عندك كود من جهاز تاني:</p>
+      <div class="join"><input id="syncIn" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"><button type="button" class="btn" id="syncJoin">اربط</button></div>
+    </div>
+    <div id="syncOn" hidden>
+      <div class="sync-status" id="syncStatus">بيتوصّل…</div>
+      <div class="code-box"><b id="syncCodeTxt"></b><button type="button" id="syncCopy">نسخ الكود</button></div>
+      <p>على أي جهاز تاني: افتح التطبيق ← ⋯ ← اكتب الكود ده ودوس <b>اربط</b>.</p>
+      <button type="button" class="link-btn" id="syncStop">إيقاف المزامنة على الجهاز ده</button>
+    </div>
+  </section>
   <div class="menu-list">
     <button id="themeBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><div>المظهر: <b id="themeLbl">تلقائي</b><small>فاتح / غامق / حسب الموبايل</small></div></button>
     <button id="exportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><div>نسخة احتياطية<small>احفظ كل التعبيرات في ملف واختار مكانه</small></div></button>
     <button id="importBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 21h14"/></svg><div>استرجاع من ملف<small>يضيف التعبيرات اللي مش موجودة بس</small></div></button>
     <button id="wipeBtn" class="danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><div>مسح الكل<small>تقدر ترجّعها من زرار التراجع</small></div></button>
   </div>
-  <p class="hint">📱 عشان تنزّله على الموبايل: افتحه في Safari ← زرار المشاركة ← <b>Add to Home Screen</b>. على أندرويد من Chrome ← ⋮ ← <b>Install app</b>. البيانات بتتحفظ على جهازك وبيشتغل من غير نت.<br>💾 في النسخة الاحتياطية على الآيفون اختار <b>Save to Files</b> (حفظ في الملفات) وحدّد المكان، زي iCloud Drive.</p>
+  <p class="hint">📱 عشان تنزّله على الموبايل: افتحه في Safari ← زرار المشاركة ← <b>Add to Home Screen</b>. على أندرويد من Chrome ← ⋮ ← <b>Install app</b>. بيشتغل من غير نت، ولو شغّلت <b>المزامنة</b> فوق أي تعديل بيظهر على كل أجهزتك.<br>💾 في النسخة الاحتياطية على الآيفون اختار <b>Save to Files</b> (حفظ في الملفات) وحدّد المكان، زي iCloud Drive.</p>
   <div class="row"><button type="button" class="btn" data-close>تمام</button></div>
   <input type="file" id="fileIn" accept="application/json,.json" hidden>
 </div>
@@ -274,7 +311,7 @@ th.col-en{text-align:left;direction:ltr}
     <li>انزل واختار <b>Add to Home Screen</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></li>
     <li>دوس <b>Add</b> فوق على اليمين</li>
   </ol>
-  <p class="hint" style="margin-top:0">الآيفون مش بيسمح لأي موقع إنه يتثبّت لوحده، لازم الخطوات دي مرة واحدة بس. ⚠️ التطبيق اللي على الشاشة الرئيسية بيبدأ فاضي: خد <b>نسخة احتياطية</b> من هنا الأول، وبعدين افتحه واعمل <b>استرجاع من ملف</b>.</p>
+  <p class="hint" style="margin-top:0">الآيفون مش بيسمح لأي موقع إنه يتثبّت لوحده، لازم الخطوات دي مرة واحدة بس. ⚠️ التطبيق اللي على الشاشة الرئيسية بيبدأ فاضي: افتحه وروح ⋯ ← اكتب <b>كود المزامنة</b>، وكل تعبيراتك هتنزل عليه.</p>
   <div class="row"><button type="button" class="btn primary" data-close>فهمت</button></div>
 </div>
 
@@ -282,7 +319,7 @@ th.col-en{text-align:left;direction:ltr}
 
 <script>
 (() => {
-const KEY = 'expressions.v1', THEME_KEY = 'expressions.theme';
+const KEY = 'expressions.v1', THEME_KEY = 'expressions.theme', TOMB_KEY = 'expressions.tomb', SYNC_KEY = 'expressions.sync';
 const $ = id => document.getElementById(id);
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch { return null; } },
@@ -302,12 +339,35 @@ let items;
 try { items = JSON.parse(store.get(KEY)); } catch { items = null; }
 if (!Array.isArray(items)) {
   const t = Date.now();
-  items = SEED.map(([en,ar,ex,note],i) => ({ id:uid()+i, en, ar, ex, note, fav:false, created:t - i*1000 }));
-  save();
+  items = SEED.map(([en,ar,ex,note],i) => ({ id:uid()+i, en, ar, ex, note, fav:false, created:t - i*1000, updated:t - i*1000, seed:1 }));
+  store.set(KEY, JSON.stringify(items));
 }
+items.forEach(x => { if (!x.updated) x.updated = x.created || Date.now(); });
+// Tombstones (id -> deleted-at) so a delete on one device is not undone by another device's copy.
+let tomb; try { tomb = JSON.parse(store.get(TOMB_KEY)) || {}; } catch { tomb = {}; }
+// Content signature per id, used by save() to stamp only the items that actually changed.
+const sig = x => JSON.stringify([x.en,x.ar,x.ex,x.note,!!x.fav,x.created]);
+let snap = new Map(items.map(x => [x.id, sig(x)]));
 let filter = 'all', sort = 'new', editing = null, lastDeleted = null;
 
-function save(){ if(!store.set(KEY, JSON.stringify(items))) toast('مقدرتش أحفظ على الجهاز — جرّب تطلع من وضع التصفح الخفي'); }
+function persist(){
+  store.set(TOMB_KEY, JSON.stringify(tomb));
+  if(!store.set(KEY, JSON.stringify(items))) toast('مقدرتش أحفظ على الجهاز — جرّب تطلع من وضع التصفح الخفي');
+}
+// Every local change goes through save(): it stamps changed items, records deletions, saves, and pushes to the cloud.
+function save(){
+  const now = Date.now(), live = new Set();
+  for (const x of items) {
+    live.add(x.id);
+    const s = sig(x);
+    if (snap.get(x.id) !== s) { x.updated = now; delete x.seed; }
+    if (tomb[x.id]) { delete tomb[x.id]; x.updated = now; }
+  }
+  for (const id of snap.keys()) if (!live.has(id)) tomb[id] = now;
+  snap = new Map(items.map(x => [x.id, sig(x)]));
+  persist();
+  Sync.push();
+}
 
 // Search normalisation: ignore case, Arabic diacritics and alef/ya/ta-marbuta variants
 const fold = s => (s||'').toLowerCase()
@@ -430,9 +490,14 @@ $('editSheet').addEventListener('submit', e => {
   const err = m => { $('fErr').textContent = m; $('fErr').hidden = false; };
   if (!en) return err('اكتب التعبير بالإنجليزي'), $('fEn').focus();
   if (!ar) return err('اكتب المعنى بالعربي'), $('fAr').focus();
-  const dup = items.find(i => i !== editing && norm(i.en) === norm(en));
+  const dup = items.find(i => (!editing || i.id !== editing.id) && norm(i.en) === norm(en));
   if (dup) return err(`«${dup.en}» موجود قبل كده بمعنى: ${dup.ar}`);
-  if (editing) { Object.assign(editing, { en, ar, ex, note }); toast('اتحفظ التعديل'); }
+  if (editing) {
+    // A sync may have swapped the object while the sheet was open: edit the current copy (or restore it).
+    const cur = items.find(i => i.id === editing.id);
+    if (cur) Object.assign(cur, { en, ar, ex, note }); else items.push(Object.assign(editing, { en, ar, ex, note }));
+    toast('اتحفظ التعديل');
+  }
   else { items.push({ id:uid(), en, ar, ex, note, fav:false, created:Date.now() }); toast(`اتضاف «${en}» ✓`); }
   save(); closeSheet(); render();
 });
@@ -506,6 +571,148 @@ $('wipeBtn').addEventListener('click', () => {
   lastDeleted = { all:true, list:items }; items = []; save(); render(); closeSheet(); toast('اتمسح كل التعبيرات', true);
 });
 
+// ---------- Cross-device sync (same Firebase project and code pattern as the gym app) ----------
+const FIREBASE = {
+  apiKey: "AIzaSyAj4JrMljboCzlRsWrhJoNyq8CD54WTu4Q",
+  authDomain: "gym--trucker.firebaseapp.com",
+  projectId: "gym--trucker",
+  storageBucket: "gym--trucker.firebasestorage.app",
+  messagingSenderId: "93664601133",
+  appId: "1:93664601133:web:2a756fb6db8d7b9c7b44a4"
+};
+const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+
+// Merge two {items, tomb} states item by item: newest edit wins, deletions win over older copies,
+// and duplicates of the same English expression collapse into the newest one.
+function mergeStates(a, b){
+  const t = { ...a.tomb };
+  for (const [id, ts] of Object.entries(b.tomb || {})) if (!(t[id] >= ts)) t[id] = ts;
+  const byId = new Map();
+  for (const x of [...(a.items||[]), ...(b.items||[])]) {
+    if (!x || !x.id) continue;
+    const cur = byId.get(x.id);
+    if (!cur || (x.updated||0) > (cur.updated||0)) byId.set(x.id, x);
+  }
+  const byEn = new Map();
+  for (const x of byId.values()) {
+    if (t[x.id] >= (x.updated||0)) continue;
+    const k = norm(x.en), cur = byEn.get(k);
+    if (!cur) { byEn.set(k, x); continue; }
+    const [keep, drop] = (x.updated||0) > (cur.updated||0) ? [x, cur] : [cur, x];
+    byEn.set(k, keep); t[drop.id] = Math.max(t[drop.id]||0, drop.updated||0);
+  }
+  return { items: [...byEn.values()].sort((p,q) => p.created - q.created), tomb: t };
+}
+const canon = st => JSON.stringify({ items: [...st.items].sort((p,q) => p.id < q.id ? -1 : 1).map(x => [x.id,x.en,x.ar,x.ex,x.note,!!x.fav,x.created,x.updated]),
+  tomb: Object.keys(st.tomb).sort().map(k => [k, st.tomb[k]]) });
+
+const Sync = (() => {
+  let code = store.get(SYNC_KEY) || '', db = null, unsub = null, timer = null, sdk = null, last = 0;
+  const docRef = c => db.collection('syncs').doc('expressions-' + c);
+  const loadScript = src => new Promise((ok, bad) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = bad; document.head.appendChild(el); });
+  function ensure(){
+    if (db) return Promise.resolve(db);
+    if (!sdk) sdk = loadScript(SDK + 'firebase-app-compat.js').then(() => loadScript(SDK + 'firebase-firestore-compat.js')).then(() => {
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE);
+      db = firebase.firestore(); return db;
+    }).catch(e => { sdk = null; throw e; });
+    return sdk;
+  }
+  function status(text, cls){
+    $('syncStatus').textContent = text; $('syncStatus').className = 'sync-status' + (cls ? ' ' + cls : '');
+    $('syncDot').hidden = !code; $('syncDot').className = 'dot' + (cls ? ' ' + cls : '');
+  }
+  const stamp = () => last ? ' · ' + new Date(last).toLocaleTimeString('ar-EG', { hour:'numeric', minute:'2-digit' }) : '';
+  function ui(){
+    $('syncOff').hidden = !!code; $('syncOn').hidden = !code; $('syncDot').hidden = !code;
+    if (code) $('syncCodeTxt').textContent = code;
+  }
+  function applyRemote(st){
+    const before = canon({ items, tomb });
+    const m = mergeStates({ items, tomb }, st);
+    if (canon(m) === before) return false;
+    items = m.items; tomb = m.tomb; snap = new Map(items.map(x => [x.id, sig(x)]));
+    persist(); render(); return true;
+  }
+  // Read-merge-write in a transaction, so two devices saving at once never overwrite each other.
+  async function pushNow(){
+    if (!code) return;
+    try {
+      await ensure();
+      if (!navigator.onLine) throw new Error('offline');
+      const ref = docRef(code);
+      await db.runTransaction(async tx => {
+        const doc = await tx.get(ref);
+        let remote = { items: [], tomb: {} };
+        if (doc.exists) { try { remote = JSON.parse(doc.data().state); } catch {} }
+        const m = mergeStates({ items, tomb }, remote);
+        applyRemote(m);
+        if (!doc.exists || canon(m) !== canon(mergeStates(remote, { items: [], tomb: {} })))
+          tx.set(ref, { state: JSON.stringify(m), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      });
+      last = Date.now(); status('متزامن ✓' + stamp(), 'ok');
+    } catch (e) {
+      status(navigator.onLine ? 'مقدرتش أزامن دلوقتي، هحاول تاني' : 'مفيش نت — هيتزامن أول ما يرجع', 'warn');
+    }
+  }
+  function listen(){
+    if (unsub) unsub();
+    unsub = docRef(code).onSnapshot(doc => {
+      if (!doc.exists || doc.metadata.hasPendingWrites) return;
+      let st; try { st = JSON.parse(doc.data().state); } catch { return; }
+      const changed = applyRemote(st);
+      last = Date.now(); status('متزامن ✓' + stamp(), 'ok');
+      // If this device had something the cloud doesn't, send it up.
+      if (canon(mergeStates({ items, tomb }, st)) !== canon(mergeStates(st, { items: [], tomb: {} }))) push();
+      if (changed && openSheetEl !== $('editSheet')) toast('اتحدّثت من جهاز تاني ✓');
+    }, () => status('مقدرتش أوصل للمزامنة', 'warn'));
+  }
+  async function connect(c, isNew){
+    status('بيتوصّل…');
+    try { await ensure(); } catch { toast('المزامنة محتاجة نت — جرّب تاني'); return false; }
+    if (!isNew) {
+      let doc; try { doc = await docRef(c).get(); } catch { toast('مقدرتش أوصل — اتأكد من النت'); return false; }
+      if (!doc.exists) { toast('الكود ده مش موجود — اتأكد منه'); return false; }
+      // Drop untouched sample expressions so they don't get added to the shared list.
+      const before = items.length; items = items.filter(x => !x.seed);
+      if (items.length !== before) { snap = new Map(items.map(x => [x.id, sig(x)])); persist(); render(); }
+    }
+    code = c; store.set(SYNC_KEY, c); ui();
+    await pushNow(); listen();
+    return true;
+  }
+  function push(){ if (!code) return; clearTimeout(timer); timer = setTimeout(pushNow, 600); }
+  function start(){
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = '';
+    const r = crypto.getRandomValues(new Uint32Array(6)); for (const n of r) c += A[n % A.length];
+    return connect(c, true).then(ok => ok && toast('المزامنة اشتغلت ✓ اكتب الكود على جهازك التاني'));
+  }
+  function join(c){
+    c = (c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if (c.length !== 6) return toast('الكود ٦ حروف وأرقام');
+    if (c === code) return toast('الجهاز ده مربوط بالكود ده فعلاً');
+    return connect(c, false).then(ok => { if (ok) { $('syncIn').value = ''; toast('اتربط ✓ كل التعبيرات اتجمعت'); } });
+  }
+  function stop(){ if (unsub) unsub(); unsub = null; clearTimeout(timer); code = ''; try { localStorage.removeItem(SYNC_KEY); } catch {} ui(); }
+  function boot(){ ui(); if (code) { status('بيتوصّل…'); ensure().then(() => { listen(); pushNow(); }).catch(() => status('مفيش نت — هيتزامن أول ما يرجع', 'warn')); } }
+  addEventListener('online', () => { if (code) ensure().then(() => { if (!unsub) listen(); pushNow(); }).catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (code && document.visibilityState === 'visible') push(); });
+  return { push, start, join, stop, boot, get code(){ return code; } };
+})();
+
+$('syncStart').addEventListener('click', () => Sync.start());
+$('syncJoin').addEventListener('click', () => Sync.join($('syncIn').value));
+$('syncIn').addEventListener('keydown', e => { if (e.key === 'Enter') Sync.join($('syncIn').value); });
+$('syncCopy').addEventListener('click', () => {
+  const c = Sync.code;
+  (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(() => toast('اتنسخ الكود ✓')).catch(() => toast('الكود: ' + c));
+});
+let stopArm = false;
+$('syncStop').addEventListener('click', () => {
+  if (!stopArm) { stopArm = true; $('syncStop').textContent = 'متأكد؟ دوس تاني'; setTimeout(() => { stopArm = false; $('syncStop').textContent = 'إيقاف المزامنة على الجهاز ده'; }, 2500); return; }
+  Sync.stop(); toast('المزامنة وقفت على الجهاز ده — التعبيرات لسه موجودة عليه');
+});
+
 // Install: one tap on Android/desktop Chrome (beforeinstallprompt); step-by-step sheet on iPhone/iPad Safari.
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -525,6 +732,7 @@ $('installBtn').addEventListener('click', async () => {
 });
 
 render();
+Sync.boot();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>

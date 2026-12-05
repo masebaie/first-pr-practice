@@ -1,5 +1,5 @@
 // Offline support for the Expressions app: app shell is pre-cached, Google Fonts are cached on first use.
-const VERSION = 'expressions-v5';
+const VERSION = 'expressions-v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   // Fonts and local files: cache first, refresh in the background.
-  if (url.origin === location.origin || url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com') {
+  if (url.origin === location.origin || url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com' || url.href.startsWith('https://www.gstatic.com/firebasejs/')) {
     e.respondWith(caches.match(req).then(hit => {
       const net = fetch(req).then(res => { if (res && (res.ok || res.type === 'opaque')) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return res; }).catch(() => hit);
       return hit || net;
