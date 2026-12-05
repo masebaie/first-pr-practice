@@ -13,7 +13,7 @@
 <meta name="description" content="خزنة باسوردات مشفّرة على موبايلك: انسخ اسم المستخدم والباسورد بضغطة.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'">
 <link rel="manifest" href="manifest.webmanifest?v=2">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -160,6 +160,12 @@ select.inp{appearance:none}
 body.away #app,body.away .ov{visibility:hidden}
 .meter{height:6px;border-radius:6px;background:var(--surface-2);overflow:hidden;margin:-4px 0 10px}
 .meter i{display:block;height:100%;width:0;transition:.2s}
+#syncState{cursor:pointer}
+.sync-st{font-size:14px;font-weight:600;padding:12px 14px;border-radius:14px;background:var(--surface-2);margin-bottom:10px}
+.sync-st.ok{background:var(--accent-soft);color:var(--accent)}
+.sync-st.bad{background:var(--warn-soft);color:var(--warn)}
+.steps{margin:0 0 12px;padding-inline-start:20px;line-height:1.9;font-size:14px;color:var(--ink-soft)}
+.steps a{color:var(--accent);font-weight:700}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0) + 90px);transform:translateX(-50%) translateY(16px);opacity:0;pointer-events:none;
   background:var(--ink);color:var(--bg);font-weight:700;padding:11px 20px;border-radius:999px;transition:.2s;z-index:50;white-space:nowrap}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -175,11 +181,13 @@ body.away #app,body.away .ov{visibility:hidden}
       <h1>خزنتي</h1>
       <p id="lockMsg">…</p>
     </div>
+    <input id="tok" class="inp ltr" type="password" placeholder="كود المزامنة (GitHub token)" autocomplete="off" hidden>
     <input id="pw1" class="inp ltr" type="password" placeholder="الباسورد الرئيسي" autocomplete="current-password">
     <div class="meter" id="meter" hidden><i></i></div>
     <input id="pw2" class="inp ltr" type="password" placeholder="أكّد الباسورد" autocomplete="new-password" hidden>
     <button id="lockBtn" class="btn primary block">فتح</button>
     <div id="lockErr" class="err"></div>
+    <button id="linkFirst" class="link" hidden>🔄 الخزنة عندي على جهاز تاني (مزامنة)</button><br>
     <button id="importFirst" class="link" hidden>📥 عندي ملف بياناتي / نسخة احتياطية</button>
     <button id="cancelImport" class="link" hidden>رجوع</button>
   </div>
@@ -189,7 +197,7 @@ body.away #app,body.away .ov{visibility:hidden}
 <main id="app" class="wrap" hidden>
   <div class="hero">
     <div class="top">
-      <div class="brand"><img src="icons/icon-192.png?v=2" alt=""><div><h1>خزنتي</h1><small>اضغط ⧉ وانسخ على طول</small></div></div>
+      <div class="brand"><img src="icons/icon-192.png?v=2" alt=""><div><h1>خزنتي</h1><small id="syncState">اضغط ⧉ وانسخ على طول</small></div></div>
       <button class="icon-btn" id="menuBtn" aria-label="الإعدادات">⚙️</button>
       <button class="icon-btn" id="lockNow" aria-label="قفل">🔒</button>
     </div>
@@ -230,13 +238,38 @@ body.away #app,body.away .ov{visibility:hidden}
 <div class="ov" id="menuOv">
   <div class="sheet menu">
     <h2>الإعدادات</h2>
+    <button class="btn" id="mSync">🔄 المزامنة بين الأجهزة</button>
     <button class="btn" id="mExport">⬇️ تنزيل نسخة احتياطية (مشفّرة)</button>
     <button class="btn" id="mImport">⬆️ استيراد ملف / نسخة احتياطية</button>
     <button class="btn" id="mChange">🔑 تغيير الباسورد الرئيسي</button>
     <button class="btn" id="mTheme">🌓 فاتح / غامق</button>
     <button class="btn danger" id="mReset">🗑️ مسح كل البيانات من الجهاز ده</button>
-    <div class="note">بياناتك متشفّرة بـ AES‑256 ومفتاح مشتق من الباسورد الرئيسي (600 ألف دورة PBKDF2)، ومحفوظة على الموبايل ده بس، ومفيش أي حاجة بتتبعت لأي سيرفر. محدش يقدر يفتحها من غير الباسورد الرئيسي، ولا أنا ولا GitHub. ولو نسيته مفيش أي طريقة ترجّعها، فاكتبه في مكان آمن وخُد نسخة احتياطية كل فترة.<br>الخزنة بتقفل لوحدها بعد 3 دقايق، والشاشة بتستخبى لما تخرج من الأبلكيشن، والحاجة اللي نسختها بتتمسح من الحافظة بعد 45 ثانية.</div>
+    <div class="note">بياناتك متشفّرة بـ AES‑256 ومفتاح مشتق من الباسورد الرئيسي (600 ألف دورة PBKDF2)، ومحفوظة على الجهاز. ولو شغّلت المزامنة، بيتبعت لـ GitHub نسخة متشفّرة بس، عمرها ما بتتبعت مفتوحة. محدش يقدر يفتحها من غير الباسورد الرئيسي، ولا أنا ولا GitHub. ولو نسيته مفيش أي طريقة ترجّعها، فاكتبه في مكان آمن وخُد نسخة احتياطية كل فترة.<br>الخزنة بتقفل لوحدها بعد 3 دقايق، والشاشة بتستخبى لما تخرج من الأبلكيشن، والحاجة اللي نسختها بتتمسح من الحافظة بعد 45 ثانية.</div>
     <button class="btn block" id="mClose">إغلاق</button>
+  </div>
+</div>
+<!-- SYNC -->
+<div class="ov" id="syncOv">
+  <div class="sheet">
+    <h2>🔄 المزامنة بين الأجهزة</h2>
+    <div class="sync-st" id="syncStatus"></div>
+    <div id="syncSetup">
+      <ol class="steps">
+        <li>افتح <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Khaznati%20sync" target="_blank" rel="noopener">صفحة عمل الكود على GitHub</a> وسجّل دخول.</li>
+        <li>في <b>Expiration</b> اختار <b>No expiration</b>، وسيب علامة ✓ على <b>gist</b> بس.</li>
+        <li>دوس <b>Generate token</b> تحت، وانسخ الكود اللي بيبدأ بـ <span class="ltr">ghp_</span>.</li>
+        <li>الزقه هنا ودوس <b>ربط</b>. وعلى أي جهاز تاني استخدم نفس الكود ونفس الباسورد الرئيسي.</li>
+      </ol>
+      <input id="syncTok" class="inp ltr" type="password" placeholder="ghp_…" autocomplete="off">
+      <button class="btn primary block" id="syncLink" style="margin-top:10px">ربط</button>
+    </div>
+    <div id="syncOn" hidden>
+      <button class="btn block" id="syncNowBtn">🔄 زامن دلوقتي</button>
+      <button class="btn block" id="syncCopyTok" style="margin-top:8px">⧉ انسخ كود المزامنة (علشان جهاز تاني)</button>
+      <button class="btn danger block" id="syncOff" style="margin-top:8px">إيقاف المزامنة على الجهاز ده</button>
+    </div>
+    <div class="note">على GitHub بيتحفظ ملف واحد <b>متشفّر</b> في gist سري. من غير الباسورد الرئيسي محدش يقدر يقراه، ولا GitHub. الكود نفسه بيتحفظ متشفّر جوه الخزنة. ابعد عن إنك تبعته لحد.</div>
+    <button class="btn block" id="syncClose">إغلاق</button>
   </div>
 </div>
 <input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>
@@ -275,16 +308,30 @@ async function unseal(pw,blob){
   return {key,salt,data:JSON.parse(td.decode(pt)),rekey:it!==ITER};
 }
 const readStore=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
+async function openWith(key,blob){
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(blob.iv)},key,unb64(blob.ct));
+  return JSON.parse(td.decode(pt));
+}
 function writeStore(b){try{localStorage.setItem(KEY,JSON.stringify(b));return true}catch{toast("⚠️ مقدرتش أحفظ على الجهاز");return false}}
 
 /* ===================== State ===================== */
-let S={key:null,salt:null,data:[]}, filter="all", editing=null, revealed=new Set(), pending=null;
+let S={key:null,salt:null,data:[],tomb:{}}, filter="all", editing=null, revealed=new Set(), pending=null;
 const $=id=>document.getElementById(id);
 const uid=()=>Math.random().toString(36).slice(2,10);
-const persist=async()=>writeStore(await seal(S.key,S.salt,S.data));
+const SYNC_KEY="vault.sync";
+const payload=()=>({entries:S.data,tomb:S.tomb});
+// Accepts the old format (a plain array) and the new one ({entries,tomb}).
+function load(d){const a=Array.isArray(d);return {data:clean(a?d:d&&d.entries),tomb:(!a&&d&&d.tomb)||{}}}
+// Save on this device (vault + the sealed sync settings), then push if sync is on.
+async function saveLocal(){
+  const ok=writeStore(await seal(S.key,S.salt,payload()));
+  try{if(S.sync)localStorage.setItem(SYNC_KEY,JSON.stringify(await seal(S.key,S.salt,S.sync)));else localStorage.removeItem(SYNC_KEY)}catch{}
+  return ok;
+}
+async function persist(){const ok=await saveLocal();queueSync();return ok}
 // Normalise imported entries (plain JSON list or {entries:[...]})
 const clean=list=>(Array.isArray(list)?list:list&&list.entries||[]).filter(x=>x&&x.name).map(x=>({
-  id:x.id||uid(),name:String(x.name),cat:CATS[x.cat]?x.cat:"other",
+  id:x.id||uid(),u:+x.u||0,name:String(x.name),cat:CATS[x.cat]?x.cat:"other",
   fields:(x.fields||[]).map(f=>({l:String(f.l??f.label??""),v:String(f.v??f.value??""),s:!!(f.s??f.secret)}))}));
 
 /* ===================== Master password rules ===================== */
@@ -319,17 +366,19 @@ function setMode(m){
   const msgs={unlock:"اكتب الباسورد الرئيسي علشان تفتح",
     setup:"أول مرة؟ اختار باسورد رئيسي واحد تفتح بيه كل حساباتك",
     backup:"اكتب الباسورد الرئيسي بتاع النسخة الاحتياطية",
-    plain:`لقيت ${pending&&pending.data?pending.data.length:0} حساب ✓ اختار باسورد رئيسي يحميهم`};
+    plain:`لقيت ${pending&&pending.data?pending.data.length:0} حساب ✓ اختار باسورد رئيسي يحميهم`,
+    link:"الزق كود المزامنة واكتب نفس الباسورد الرئيسي اللي على الجهاز التاني"};
   $("lockMsg").textContent=msgs[m];
   $("pw2").hidden=$("meter").hidden=!(m==="setup"||m==="plain");
-  $("lockBtn").textContent={unlock:"فتح",setup:"إنشاء خزنة فاضية",backup:"فتح النسخة",plain:"حفظ وتشفير"}[m];
-  $("importFirst").hidden=m!=="setup";
-  $("cancelImport").hidden=!(m==="backup"||m==="plain");
-  $("pw1").value=$("pw2").value="";$("lockErr").textContent="";updMeter();
-  setTimeout(()=>$("pw1").focus(),60);
+  $("lockBtn").textContent={unlock:"فتح",setup:"إنشاء خزنة فاضية",backup:"فتح النسخة",plain:"حفظ وتشفير",link:"ربط وفتح"}[m];
+  $("importFirst").hidden=$("linkFirst").hidden=m!=="setup";
+  $("cancelImport").hidden=!(m==="backup"||m==="plain"||m==="link");
+  $("tok").hidden=m!=="link";
+  $("pw1").value=$("pw2").value=$("tok").value="";$("lockErr").textContent="";updMeter();
+  setTimeout(()=>$(m==="link"?"tok":"pw1").focus(),60);
 }
 function showLock(){
-  S={key:null,salt:null,data:[]};revealed.clear();pending=null;
+  S={key:null,salt:null,data:[],tomb:{}};revealed.clear();pending=null;clearInterval(syncTimer);
   document.querySelectorAll(".ov.show").forEach(o=>o.classList.remove("show"));
   $("app").hidden=true;$("lock").hidden=false;
   setMode(readStore()?"unlock":"setup");
@@ -342,25 +391,41 @@ async function submitLock(){
   const fl=getFails();if(!isNew&&fl.until>Date.now())return err.textContent=`محاولات غلط كتير، استنى ${Math.ceil((fl.until-Date.now())/1000)} ثانية`;
   if(isNew&&pw!==$("pw2").value)return err.textContent="الباسوردين مش زي بعض";
   $("lockBtn").disabled=true;
+  if(mode==="link"){ // first time on a new device: fetch the vault from GitHub
+    const token=$("tok").value.trim();
+    try{
+      if(!token)throw new Error("اكتب كود المزامنة");
+      const gist=await findGist(token);if(!gist)throw new Error("مفيش خزنة متزامنة على الكود ده. شغّل المزامنة من الجهاز اللي عليه حساباتك الأول");
+      pending={blob:await fetchRemote({token,gist})};pending.sync={token,gist};
+      if(!pending.blob)throw new Error("ملف الخزنة على GitHub مش موجود");
+    }catch(e){err.textContent=e.message;$("lockBtn").disabled=false;return}
+  }
   try{
-    if(isNew){
+    if(mode==="link"){
+      const r=await unseal(pw,pending.blob);
+      S={key:r.key,salt:r.salt,...load(r.data),sync:pending.sync};await saveLocal();
+    }else if(isNew){
       const salt=crypto.getRandomValues(new Uint8Array(16));
-      S={key:await derive(pw,salt),salt,data:mode==="plain"?pending.data:[]};
-      if(!await persist())return;
+      S={key:await derive(pw,salt),salt,data:mode==="plain"?pending.data:[],tomb:{}};
+      if(!await saveLocal())return;
     }else if(mode==="backup"){
-      S=await unseal(pw,pending.blob);S.data=clean(S.data);await persist();
+      const r=await unseal(pw,pending.blob);S={key:r.key,salt:r.salt,...load(r.data)};
+      await loadSyncCfg();await persist();
     }else{
-      S=await unseal(pw,readStore());S.data=clean(S.data);if(S.rekey)await persist();
+      const r=await unseal(pw,readStore());S={key:r.key,salt:r.salt,...load(r.data)};
+      await loadSyncCfg();if(r.rekey)await saveLocal();
     }
-    pending=null;setFails({n:0,until:0});enterApp();
+    S.pw=pw;pending=null;setFails({n:0,until:0});enterApp();
   }catch{const f=noteFail();err.textContent=f.n>=5?"الباسورد غلط. اتقفل مؤقتاً من كتر المحاولات":`الباسورد غلط (${f.n} من 5)`}
   finally{$("lockBtn").disabled=false}
 }
 $("lockBtn").onclick=submitLock;
 ["pw1","pw2"].forEach(i=>$(i).addEventListener("keydown",ev=>{if(ev.key==="Enter")submitLock()}));
 $("importFirst").onclick=()=>$("fileIn").click();
+$("linkFirst").onclick=()=>setMode("link");
 $("cancelImport").onclick=()=>{pending=null;setMode(readStore()?"unlock":"setup")};
-function enterApp(){$("lock").hidden=true;$("app").hidden=false;render();bump();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
+function enterApp(){$("lock").hidden=true;$("app").hidden=false;render();bump();showSync();
+  if(S.sync){syncNow();syncTimer=setInterval(()=>{if(!document.hidden)syncNow()},60000)}if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
 
 /* auto-lock: 3 min idle, or 30 s after leaving the app */
 let idle,hiddenAt=0;
@@ -372,6 +437,7 @@ document.addEventListener("visibilitychange",()=>{
   document.body.classList.toggle("away",document.hidden);
   if(document.hidden)hiddenAt=Date.now();
   else if(S.key&&hiddenAt&&Date.now()-hiddenAt>30000)showLock();
+  else if(S.key&&S.sync)syncNow();
 });
 $("lockNow").onclick=showLock;
 
@@ -383,9 +449,9 @@ $("fileIn").onchange=async ev=>{
     if(S.key&&!confirm("النسخة دي هتحل محل البيانات اللي على الجهاز دلوقتي. أكمّل؟"))return;
     pending={blob:json};$("app").hidden=true;$("lock").hidden=false;
     document.querySelectorAll(".ov.show").forEach(o=>o.classList.remove("show"));
-    S={key:null,salt:null,data:[]};setMode("backup");
+    S={key:null,salt:null,data:[],tomb:{}};setMode("backup");
   }else{ // plain list
-    const data=clean(json);if(!data.length)return alert("مفيش حسابات في الملف ده");
+    const data=clean(json).map(x=>({...x,u:Date.now()}));if(!data.length)return alert("مفيش حسابات في الملف ده");
     if(S.key){ // already unlocked: merge
       S.data.push(...data);await persist();render();$("menuOv").classList.remove("show");
       toast(`اتضاف ${data.length} حساب ✓`);
@@ -473,13 +539,13 @@ $("edCancel").onclick=()=>$("edOv").classList.remove("show");
 $("edSave").onclick=async()=>{
   const name=$("edName").value.trim();if(!name){$("edName").focus();return toast("اكتب اسم الحساب")}
   const fields=[...$("edFields").children].map(r=>({l:r.children[0].value.trim()||"Field",v:r.children[1].value,s:r.children[2].classList.contains("on")})).filter(f=>f.v!=="");
-  if(editing)Object.assign(editing,{name,cat:$("edCat").value,fields});
-  else S.data.push({id:uid(),name,cat:$("edCat").value,fields});
+  if(editing)Object.assign(editing,{name,cat:$("edCat").value,fields,u:Date.now()});
+  else S.data.push({id:uid(),u:Date.now(),name,cat:$("edCat").value,fields});
   await persist();$("edOv").classList.remove("show");render();toast("اتحفظ ✓");
 };
 $("edDel").onclick=async()=>{
   if(!editing||!confirm(`حذف "${editing.name}"؟`))return;
-  S.data=S.data.filter(x=>x!==editing);await persist();$("edOv").classList.remove("show");render();toast("اتحذف");
+  S.tomb[editing.id]=Date.now();S.data=S.data.filter(x=>x!==editing);await persist();$("edOv").classList.remove("show");render();toast("اتحذف");
 };
 
 /* ===================== Menu ===================== */
@@ -498,7 +564,10 @@ $("mChange").onclick=async()=>{
   const p=prompt("الباسورد الرئيسي الجديد (10 حروف على الأقل، حروف كبيرة وصغيرة وأرقام ورموز):");if(!p)return;
   const w=weakReason(p);if(w)return alert(w);
   if(prompt("أكّد الباسورد الجديد:")!==p)return alert("مش زي بعض");
-  S.salt=crypto.getRandomValues(new Uint8Array(16));S.key=await derive(p,S.salt);await persist();toast("الباسورد اتغيّر ✓");
+  if(S.sync)await syncNow();
+  S.salt=crypto.getRandomValues(new Uint8Array(16));S.key=await derive(p,S.salt);S.pw=p;await saveLocal();
+  if(S.sync)await syncNow({force:true});
+  toast(S.sync?"الباسورد اتغيّر ✓ افتح بيه على كل أجهزتك":"الباسورد اتغيّر ✓");
 };
 const applyTheme=t=>{if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme};
 try{applyTheme(localStorage.getItem("vault.theme"))}catch{}
@@ -508,7 +577,126 @@ $("mTheme").onclick=()=>{
 };
 $("mReset").onclick=()=>{
   if(!confirm("متأكد؟ كل الحسابات هتتمسح من الجهاز ده (خد نسخة احتياطية الأول)."))return;
-  try{localStorage.removeItem(KEY)}catch{}showLock();
+  try{localStorage.removeItem(KEY);localStorage.removeItem(SYNC_KEY)}catch{}showLock();
+};
+
+/* ===================== Sync (GitHub secret gist, encrypted blob only) ===================== */
+const GH="https://api.github.com", DESC="khaznati-vault (encrypted)", FILE="vault.json";
+let syncTimer, syncing=null, syncAgain=false, pushT;
+async function gh(token,path,opt={}){
+  const r=await fetch(GH+path,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","Content-Type":"application/json"}});
+  if(r.status===401)throw new Error("كود المزامنة غلط أو انتهت صلاحيته");
+  if(r.status===403||r.status===429)throw new Error("GitHub رافض دلوقتي، جرّب كمان شوية");
+  if(!r.ok)throw new Error("مشكلة في الاتصال بـ GitHub ("+r.status+")");
+  return r.json();
+}
+async function findGist(token){
+  for(let page=1;page<=10;page++){
+    const list=await gh(token,`/gists?per_page=100&page=${page}`);
+    const g=list.find(x=>x.description===DESC&&x.files&&x.files[FILE]);if(g)return g.id;
+    if(list.length<100)return null;
+  }
+  return null;
+}
+async function fetchRemote(cfg){
+  const g=await gh(cfg.token,"/gists/"+cfg.gist),f=g.files&&g.files[FILE];
+  if(!f)return null;if(f.truncated)throw new Error("ملف الخزنة كبير أوي");
+  const b=JSON.parse(f.content);if(!(b&&b.ct&&b.iv&&b.salt))throw new Error("ملف الخزنة على GitHub بايظ");
+  return b;
+}
+async function loadSyncCfg(){
+  try{const b=JSON.parse(localStorage.getItem(SYNC_KEY));if(b)S.sync=await openWith(S.key,b)}catch{S.sync=null}
+}
+// Merge by entry id: newest edit wins, deletions win over older edits.
+function merge(a,b){
+  const tomb={...a.tomb};for(const k in b.tomb)tomb[k]=Math.max(tomb[k]||0,b.tomb[k]);
+  const m=new Map();for(const x of [...a.data,...b.data]){const o=m.get(x.id);if(!o||x.u>o.u)m.set(x.id,x)}
+  return {data:[...m.values()].filter(x=>!(tomb[x.id]>=x.u)),tomb};
+}
+const canon=d=>JSON.stringify([[...d.data].sort((x,y)=>x.id<y.id?-1:1),Object.keys(d.tomb).sort().map(k=>[k,d.tomb[k]])]);
+function setSyncState(st,msg){
+  S.syncSt={st,msg,at:Date.now()};
+  setSyncStateLabel(st);
+  if($("syncOv").classList.contains("show"))showSync();
+}
+function queueSync(){if(!S.sync)return;clearTimeout(pushT);pushT=setTimeout(()=>syncNow(),800)}
+async function syncNow(opt={}){
+  if(!S.key||!S.sync)return;
+  if(syncing){syncAgain=true;return syncing}
+  syncing=(async()=>{
+    setSyncState("busy");
+    try{
+      const cfg=S.sync;let remote=null,push=true;
+      if(!opt.force){
+        const R=await fetchRemote(cfg);
+        if(R){
+          const it=R.it||OLD_ITER,rsalt=unb64(R.salt),same=R.salt===b64(S.salt)&&it===ITER;
+          let key=same?S.key:await derive(S.pw,rsalt,it),d;
+          try{d=await openWith(key,R)}catch{
+            const np=prompt("الباسورد الرئيسي اتغيّر من جهاز تاني. اكتب الباسورد الجديد علشان تكمّل المزامنة:");
+            if(!np)throw new Error("المزامنة مستنية الباسورد الرئيسي الجديد");
+            key=await derive(np,rsalt,it);
+            try{d=await openWith(key,R)}catch{throw new Error("الباسورد الرئيسي الجديد غلط")}
+            S.pw=np;
+          }
+          if(!S.key||S.sync!==cfg)return; // locked or sync turned off meanwhile
+          if(it===ITER&&!same){S.key=key;S.salt=rsalt} // all devices share the same salt
+          remote=load(d);
+          const merged=merge({data:S.data,tomb:S.tomb},remote);
+          const changed=canon(merged)!==canon({data:S.data,tomb:S.tomb});
+          S.data=merged.data;S.tomb=merged.tomb;
+          push=canon(merged)!==canon(remote)||it!==ITER;
+          await saveLocal();
+          if(changed&&!$("edOv").classList.contains("show"))render();
+        }
+      }
+      if(push){
+        const content=JSON.stringify(await seal(S.key,S.salt,payload()));
+        await gh(cfg.token,"/gists/"+cfg.gist,{method:"PATCH",body:JSON.stringify({files:{[FILE]:{content}}})});
+      }
+      setSyncState("ok");
+    }catch(e){setSyncState("bad",e.message)}
+  })();
+  try{await syncing}finally{syncing=null;if(syncAgain){syncAgain=false;syncNow()}}
+}
+async function linkSync(token){
+  let gist=await findGist(token),created=false;
+  if(!gist){
+    const content=JSON.stringify(await seal(S.key,S.salt,payload()));
+    gist=(await gh(token,"/gists",{method:"POST",body:JSON.stringify({description:DESC,public:false,files:{[FILE]:{content}}})})).id;created=true;
+  }
+  S.sync={token,gist};await saveLocal();
+  if(!created)await syncNow();else setSyncState("ok");
+  clearInterval(syncTimer);syncTimer=setInterval(()=>{if(!document.hidden)syncNow()},60000);
+}
+function showSync(){
+  const on=!!S.sync,st=S.syncSt||{};
+  $("syncSetup").hidden=on;$("syncOn").hidden=!on;
+  const el=$("syncStatus");
+  el.className="sync-st"+(on?(st.st==="bad"?" bad":" ok"):"");
+  el.textContent=!on?"المزامنة مقفولة: الحسابات على الجهاز ده بس."
+    :st.st==="bad"?"⚠️ "+st.msg
+    :st.st==="busy"?"⏳ بيزامن…"
+    :"✓ شغّالة. أي تغيير هنا بيوصل لكل أجهزتك خلال ثواني، وأي تغيير هناك بيوصل هنا أول ما تفتح الأبلكيشن.";
+  setSyncStateLabel(on?st.st:null);
+}
+function setSyncStateLabel(st){$("syncState").textContent=!S.sync?"اضغط ⧉ وانسخ على طول":st==="busy"?"⏳ بيزامن…":st==="bad"?"⚠️ المزامنة وقفت، دوس هنا":"☁️ متزامنة مع كل أجهزتك"}
+$("mSync").onclick=()=>{$("menuOv").classList.remove("show");showSync();$("syncOv").classList.add("show")};
+$("syncState").onclick=()=>{if(S.sync){showSync();$("syncOv").classList.add("show")}};
+$("syncClose").onclick=()=>$("syncOv").classList.remove("show");
+$("syncLink").onclick=async()=>{
+  const t=$("syncTok").value.trim();if(!t)return toast("الزق الكود الأول");
+  $("syncLink").disabled=true;$("syncStatus").className="sync-st";$("syncStatus").textContent="⏳ بيربط…";
+  try{await linkSync(t);$("syncTok").value="";toast("المزامنة اشتغلت ✓")}
+  catch(e){S.sync=null;await saveLocal();$("syncStatus").className="sync-st bad";$("syncStatus").textContent="⚠️ "+e.message;return}
+  finally{$("syncLink").disabled=false}
+  showSync();
+};
+$("syncNowBtn").onclick=()=>syncNow().then(showSync);
+$("syncCopyTok").onclick=()=>S.sync&&copy(S.sync.token,"اتنسخ كود المزامنة ✓");
+$("syncOff").onclick=async()=>{
+  if(!confirm("المزامنة هتقف على الجهاز ده بس. الحسابات هتفضل موجودة هنا، والنسخة اللي على GitHub مش هتتمسح."))return;
+  S.sync=null;S.syncSt=null;clearInterval(syncTimer);await saveLocal();showSync();toast("المزامنة اتقفلت على الجهاز ده");
 };
 
 showLock();

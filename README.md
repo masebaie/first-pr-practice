@@ -118,6 +118,14 @@ Chrome → ⋮ → "Install app".
   clipboard after 45 seconds.
 - Import a plain JSON list of accounts on first run (encrypted right away),
   and export or restore an encrypted backup.
+- Optional sync across devices: paste a GitHub token with the `gist` scope
+  and the app keeps one encrypted file in a secret gist. Every change is
+  pushed within seconds and pulled when the app opens, comes back to the
+  foreground, or once a minute. Entries merge by id (newest edit wins,
+  deletions win over older edits). Only ciphertext leaves the device, and the
+  token is stored encrypted inside the vault. A new device links with the
+  token plus the master password, and a master-password change on one device
+  is picked up on the others after you type the new password once.
 - Works offline.
 
 **No account data is stored in this repo**; the app ships empty.
