@@ -85,8 +85,12 @@ personal table of English expressions and their Arabic meanings:
 - Same palette as the gym tracker (slate, emerald, and the violet→pink→cyan
   gradient), with light and dark
   themes. A table on wide screens, cards on phones.
-- Works offline and keeps data on the device only, with JSON backup and
-  restore.
+- Cross-device sync with a 6-character code (same Firebase project and
+  pattern as the gym app, stored under `syncs/expressions-<code>`). Changes
+  merge per item, deletions are kept as tombstones, and every write is a
+  Firestore transaction, so two devices editing at once never overwrite
+  each other.
+- Works offline (syncs when back online), with JSON backup and restore.
 
 Live at:
 
