@@ -1160,27 +1160,27 @@
 
     const weights = history.map(h => h.weight);
     const maxW = Math.max(...weights);
-    const minW = Math.min(...weights, 0);
-    const range = (maxW - minW) || 1;
-    const topPad = range * 0.15;
+    const rawMax = (maxW * 1.15) || 5;
+    const targetLines = 4;
+    let step = 5;
+    while(Math.ceil(rawMax / step) > targetLines) step += 5;
+    const chartMax = Math.ceil(rawMax / step) * step;
 
-    const yFor = w => padT + plotH - ((w - minW) / (range + topPad)) * plotH;
+    const yFor = w => padT + plotH - (w / chartMax) * plotH;
     const xFor = i => history.length === 1 ? padL + plotW / 2 : padL + (i / (history.length - 1)) * plotW;
 
     ctx.strokeStyle = lineColor;
     ctx.fillStyle = steelColor;
     ctx.font = '10px -apple-system, sans-serif';
     ctx.lineWidth = 1;
-    const gridLines = 4;
-    for(let i = 0; i <= gridLines; i++){
-      const w = minW + ((range + topPad) * i / gridLines);
+    for(let w = 0; w <= chartMax; w += step){
       const y = yFor(w);
       ctx.beginPath();
       ctx.moveTo(padL, y);
       ctx.lineTo(cssWidth - padR, y);
       ctx.stroke();
       ctx.textAlign = 'right';
-      ctx.fillText(Math.round(w), padL - 6, y + 3);
+      ctx.fillText(w, padL - 6, y + 3);
     }
 
     const labelStep = Math.max(1, Math.ceil(history.length / 5));
@@ -1200,6 +1200,7 @@
     ctx.stroke();
 
     const maxWeight = Math.max(...weights);
+    let prX = null, prY = null;
     history.forEach((h, i) => {
       const x = xFor(i), y = yFor(h.weight);
       const isPR = h.weight === maxWeight;
@@ -1210,7 +1211,15 @@
       ctx.lineWidth = 2;
       ctx.strokeStyle = styles.getPropertyValue('--paper').trim() || '#F8FAFC';
       ctx.stroke();
+      if(isPR){ prX = x; prY = y; }
     });
+
+    if(prX !== null){
+      ctx.font = 'bold 12px -apple-system, sans-serif';
+      ctx.fillStyle = goldColor;
+      ctx.textAlign = prX > cssWidth - padR - 20 ? 'right' : (prX < padL + 20 ? 'left' : 'center');
+      ctx.fillText(maxWeight, prX, Math.max(prY - 10, 12));
+    }
   }
 
   function exerciseOptionsHTML(selectedId, muscleGroup){
