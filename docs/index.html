@@ -353,8 +353,11 @@
   .records-group-title{ font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--steel);
         font-weight:700; margin:16px 0 8px; }
   .records-group-title:first-child{ margin-top:0; }
-  .record-row{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .record-row{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line);
+        cursor:pointer; appearance:none; background:none; border-inline:none; border-top:none; width:100%; text-align:start; font-family:var(--font-ui); }
   .record-row:last-child{ border-bottom:none; }
+  .record-row:active{ opacity:0.7; }
+  .progress-canvas{ width:100%; height:240px; display:block; touch-action:pan-y; }
   .record-photo, .record-photo-placeholder{ width:42px; height:42px; border-radius:9px; flex-shrink:0; background:var(--surface-2); }
   .record-photo{ object-fit:cover; }
   .record-info{ flex:1; min-width:0; }
@@ -428,6 +431,17 @@
         <button type="button" id="btnCloseRecords" class="records-close" aria-label="Close">×</button>
       </div>
       <div id="recordsList"></div>
+    </div>
+  </div>
+
+  <div id="progressOverlay" class="records-overlay hidden">
+    <div class="records-panel">
+      <div class="records-head">
+        <h2 id="progressTitle"></h2>
+        <button type="button" id="btnCloseProgress" class="records-close" aria-label="Close">×</button>
+      </div>
+      <canvas id="progressCanvas" class="progress-canvas"></canvas>
+      <p id="progressEmpty" class="record-empty hidden"></p>
     </div>
   </div>
 
@@ -1088,6 +1102,117 @@
     return {date: bestDate, weight: best.weight, reps: best.reps, note: best.note};
   }
 
+  function exerciseHistory(exerciseId){
+    const byDate = {};
+    state.months.forEach(mo => {
+      Object.keys(mo.workoutLogs).forEach(dateStr => {
+        const entry = mo.workoutLogs[dateStr].exercises.find(e => e.exerciseId === exerciseId);
+        if(!entry || !entry.sets.length) return;
+        let top = null;
+        entry.sets.forEach(s => {
+          if(!top || s.weight > top.weight || (s.weight === top.weight && s.reps > top.reps)) top = s;
+        });
+        if(!byDate[dateStr] || top.weight > byDate[dateStr].weight){
+          byDate[dateStr] = {date: dateStr, weight: top.weight, reps: top.reps};
+        }
+      });
+    });
+    return Object.values(byDate).sort((a, b) => a.date < b.date ? -1 : 1);
+  }
+
+  function openProgressChart(exerciseId, exerciseName){
+    document.getElementById('progressTitle').textContent = exerciseName;
+    const canvas = document.getElementById('progressCanvas');
+    const emptyEl = document.getElementById('progressEmpty');
+    emptyEl.textContent = t('recordNone');
+    const history = exerciseHistory(exerciseId);
+    if(!history.length){
+      canvas.classList.add('hidden');
+      emptyEl.classList.remove('hidden');
+    } else {
+      canvas.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+      drawProgressChart(canvas, history);
+    }
+    document.getElementById('progressOverlay').classList.remove('hidden');
+  }
+
+  function drawProgressChart(canvas, history){
+    const styles = getComputedStyle(document.documentElement);
+    const inkColor = styles.getPropertyValue('--ink').trim() || '#0F172A';
+    const steelColor = styles.getPropertyValue('--steel').trim() || '#64748B';
+    const lineColor = styles.getPropertyValue('--line').trim() || '#E2E8F0';
+    const accentColor = styles.getPropertyValue('--accent').trim() || '#2563EB';
+    const goldColor = styles.getPropertyValue('--gold').trim() || '#B45309';
+
+    const dpr = window.devicePixelRatio || 1;
+    const cssWidth = canvas.clientWidth || 300;
+    const cssHeight = canvas.clientHeight || 240;
+    canvas.width = cssWidth * dpr;
+    canvas.height = cssHeight * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+    const padL = 42, padR = 14, padT = 14, padB = 28;
+    const plotW = cssWidth - padL - padR;
+    const plotH = cssHeight - padT - padB;
+
+    const weights = history.map(h => h.weight);
+    const maxW = Math.max(...weights);
+    const minW = Math.min(...weights, 0);
+    const range = (maxW - minW) || 1;
+    const topPad = range * 0.15;
+
+    const yFor = w => padT + plotH - ((w - minW) / (range + topPad)) * plotH;
+    const xFor = i => history.length === 1 ? padL + plotW / 2 : padL + (i / (history.length - 1)) * plotW;
+
+    ctx.strokeStyle = lineColor;
+    ctx.fillStyle = steelColor;
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.lineWidth = 1;
+    const gridLines = 4;
+    for(let i = 0; i <= gridLines; i++){
+      const w = minW + ((range + topPad) * i / gridLines);
+      const y = yFor(w);
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(cssWidth - padR, y);
+      ctx.stroke();
+      ctx.textAlign = 'right';
+      ctx.fillText(Math.round(w), padL - 6, y + 3);
+    }
+
+    const labelStep = Math.max(1, Math.ceil(history.length / 5));
+    history.forEach((h, i) => {
+      if(i % labelStep !== 0 && i !== history.length - 1) return;
+      ctx.textAlign = i === 0 ? 'left' : (i === history.length - 1 ? 'right' : 'center');
+      ctx.fillText(formatDateShort(h.date), xFor(i), cssHeight - 8);
+    });
+
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    history.forEach((h, i) => {
+      const x = xFor(i), y = yFor(h.weight);
+      if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    const maxWeight = Math.max(...weights);
+    history.forEach((h, i) => {
+      const x = xFor(i), y = yFor(h.weight);
+      const isPR = h.weight === maxWeight;
+      ctx.beginPath();
+      ctx.arc(x, y, isPR ? 5 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = isPR ? goldColor : accentColor;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = styles.getPropertyValue('--paper').trim() || '#F8FAFC';
+      ctx.stroke();
+    });
+  }
+
   function exerciseOptionsHTML(selectedId, muscleGroup){
     let html = `<option value="">${t('chooseExercise')}</option>`;
     const groups = muscleGroup ? [muscleGroup] : MUSCLE_GROUPS;
@@ -1558,7 +1683,8 @@
       listEl.appendChild(title);
       inGroup.forEach(ex => {
         const best = bestExerciseStat(ex.id, null);
-        const row = document.createElement('div');
+        const row = document.createElement('button');
+        row.type = 'button';
         row.className = 'record-row';
         const photoHtml = ex.image
           ? `<img class="record-photo" src="${ex.image}" alt="" />`
@@ -1579,6 +1705,7 @@
           noteEl.textContent = best.note;
           row.querySelector('.record-info').appendChild(noteEl);
         }
+        row.addEventListener('click', () => openProgressChart(ex.id, ex.name[state.lang]));
         listEl.appendChild(row);
       });
     });
@@ -1818,6 +1945,13 @@
   });
   document.getElementById('recordsOverlay').addEventListener('click', (e) => {
     if(e.target.id === 'recordsOverlay') e.target.classList.add('hidden');
+  });
+
+  document.getElementById('btnCloseProgress').addEventListener('click', () => {
+    document.getElementById('progressOverlay').classList.add('hidden');
+  });
+  document.getElementById('progressOverlay').addEventListener('click', (e) => {
+    if(e.target.id === 'progressOverlay') e.target.classList.add('hidden');
   });
 
   document.querySelectorAll('.lang-btn').forEach(btn => {
