@@ -522,6 +522,7 @@
   let syncUnsub = null;
   let applyingRemoteUpdate = false;
   let pushTimer = null;
+  let lastPushedWriteId = '';
   const MONTHS = {
     en: ['January','February','March','April','May','June','July','August','September','October','November','December'],
     ar: ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
@@ -807,10 +808,10 @@
     };
   }
   function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
-  function persist(){
+  function persist(immediate){
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch(e){ showToast(t('couldNotSave')); }
-    pushStateToCloud();
+    pushStateToCloud(immediate);
   }
   if('storage' in navigator && 'persist' in navigator.storage){
     navigator.storage.persist().catch(() => {});
@@ -820,10 +821,12 @@
     if(!parsed || !Array.isArray(parsed.months) || !parsed.months.length) return false;
     state = {lang: parsed.lang === 'ar' ? 'ar' : 'en', months: parsed.months.map(normalizeMonth)};
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const scrollY = window.scrollY;
     applyLangAttrs();
     applyStaticStrings();
     renderAll();
     if(!document.getElementById('recordsOverlay').classList.contains('hidden')) renderRecords();
+    window.scrollTo(0, scrollY);
     return true;
   }
 
@@ -834,15 +837,19 @@
     return code;
   }
 
-  function pushStateToCloud(){
+  function pushStateToCloud(immediate){
     if(!db || !syncCode || applyingRemoteUpdate) return;
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => {
+    const doPush = () => {
+      const writeId = uid();
+      lastPushedWriteId = writeId;
       db.collection('syncs').doc(syncCode).set({
         state: JSON.stringify(state),
+        writeId,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(() => { updateSyncStatus(t('syncError')); });
-    }, 800);
+    };
+    if(immediate) doPush(); else pushTimer = setTimeout(doPush, 800);
   }
 
   function subscribeSync(code){
@@ -853,6 +860,8 @@
       if(!snap.exists) return;
       const data = snap.data();
       if(!data || !data.state) return;
+      if(data.writeId && data.writeId === lastPushedWriteId) return;
+      if(data.state === localStorage.getItem(STORAGE_KEY)) return;
       let parsed;
       try { parsed = JSON.parse(data.state); } catch(e){ return; }
       applyingRemoteUpdate = true;
@@ -1416,7 +1425,7 @@
         } else {
           m.workoutLogs[dateStr] = {muscleGroup, exercises};
         }
-        persist();
+        persist(true);
         summarySpan.textContent = workoutSummaryText(m.workoutLogs[dateStr] || null);
         showToast(t('workoutSaved'));
       });
