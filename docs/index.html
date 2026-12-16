@@ -1086,7 +1086,10 @@
         const entry = mo.workoutLogs[dateStr].exercises.find(e => e.exerciseId === exerciseId);
         if(entry && entry.sets.length && (!bestDate || dateStr > bestDate)){
           bestDate = dateStr;
-          bestSet = entry.sets[entry.sets.length - 1];
+          bestSet = entry.sets[0];
+          entry.sets.forEach(s => {
+            if(s.weight > bestSet.weight || (s.weight === bestSet.weight && s.reps > bestSet.reps)) bestSet = s;
+          });
         }
       });
     });
